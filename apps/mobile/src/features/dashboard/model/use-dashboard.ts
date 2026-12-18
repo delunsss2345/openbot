@@ -7,7 +7,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { appendComposerDraft } from "@/features/chat/model/composer-drafts";
@@ -86,22 +86,31 @@ export function useDashboard(serverId: string) {
     staleTime: 0,
   });
 
+  const writes = useRef(new Map<string, Promise<unknown>>());
   const change = useCallback(
     async (action: DashboardAction) => {
       const key = queryKeys.serverDashboard(queryScope, serverId);
-      await queryClient.cancelQueries({ queryKey: key, exact: true });
-      const before = queryClient.getQueryData<DashboardSnapshot>(key);
-      if (before) {
-        try {
-          queryClient.setQueryData(key, applyDashboardChange(before, action, new Date().toISOString()));
-        } catch (error) {
-          if (!(error instanceof DashboardRefusal)) throw error;
+      const queueKey = JSON.stringify(key);
+      const write = (writes.current.get(queueKey) ?? Promise.resolve()).then(async () => {
+        await queryClient.cancelQueries({ queryKey: key, exact: true });
+        const before = queryClient.getQueryData<DashboardSnapshot>(key);
+        if (before) {
+          try {
+            queryClient.setQueryData(key, applyDashboardChange(before, action, new Date().toISOString()));
+          } catch (error) {
+            if (!(error instanceof DashboardRefusal)) throw error;
+          }
         }
-      }
+        return changeDashboard(action, serverId);
+      });
+      const settled = write.catch(() => undefined);
+      writes.current.set(queueKey, settled);
+      const latest = () => writes.current.get(queueKey) === settled;
       try {
-        queryClient.setQueryData(key, await changeDashboard(action, serverId));
+        const saved = await write;
+        if (latest()) queryClient.setQueryData(key, saved);
       } catch (error) {
-        void queryClient.invalidateQueries({ queryKey: key, exact: true });
+        if (latest()) void queryClient.invalidateQueries({ queryKey: key, exact: true });
         const { t, errorMessage } = currentText();
         showFailureAlert(
           error,
@@ -109,6 +118,8 @@ export function useDashboard(serverId: string) {
           t("mobile.server.dashboard.changeFailed"),
           errorMessage(error, t("mobile.server.dashboard.tryAgain")),
         );
+      } finally {
+        if (latest()) writes.current.delete(queueKey);
       }
     },
     [queryClient, queryScope, serverId, changeDashboard],

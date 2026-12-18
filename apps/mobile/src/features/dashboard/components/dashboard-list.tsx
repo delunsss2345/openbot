@@ -5,6 +5,7 @@ import {
   type ComponentRef,
   createContext,
   type ReactNode,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
@@ -210,7 +211,7 @@ function useReorder({
   onMove,
 }: {
   order: readonly string[];
-  setPreview: (order: readonly string[] | null) => void;
+  setPreview: (update: SetStateAction<readonly string[] | null>) => void;
   onMove: MoveCard;
 }) {
   const shared = useReorderShared();
@@ -311,7 +312,7 @@ function useReorder({
       const before = beforeCardId(finalOrder, dragId);
       if (before === beforeCardId(startOrder.current, dragId)) return;
       setPreview(finalOrder);
-      void onMove(dragId, before).finally(() => setPreview(null));
+      void onMove(dragId, before).finally(() => setPreview((current) => (current === finalOrder ? null : current)));
     },
     [endSession, onMove, setPreview],
   );
