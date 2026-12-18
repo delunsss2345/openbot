@@ -18,8 +18,13 @@ export interface CustomAgentDraft {
   idEdited: boolean;
   command: string;
   args: string[];
+  savedEmptyArgs: number[];
   env: PairItem[];
   usagePrompt: string;
+}
+
+function emptyArgumentIndexes(args: readonly string[]): number[] {
+  return args.flatMap((arg, index) => (arg === "" ? [index] : []));
 }
 
 export function customAgentDraft(agent: CustomAgentSummary | undefined): CustomAgentDraft {
@@ -29,6 +34,7 @@ export function customAgentDraft(agent: CustomAgentSummary | undefined): CustomA
     idEdited: agent !== undefined,
     command: agent?.command ?? "",
     args: [...(agent?.args ?? [])],
+    savedEmptyArgs: emptyArgumentIndexes(agent?.args ?? []),
     env: agent?.envNames.map((name) => ({ key: name, value: "" })) ?? [],
     usagePrompt: agent?.usagePrompt ?? "",
   };
@@ -44,7 +50,22 @@ export function presetCustomAgentDraft(draft: CustomAgentDraft, presetId: string
     idEdited: false,
     command: preset.command,
     args: [...preset.args],
+    savedEmptyArgs: emptyArgumentIndexes(preset.args),
   };
+}
+
+export function updateCustomAgentArgs(
+  draft: CustomAgentDraft,
+  args: string[],
+  removedIndex: number | undefined,
+): CustomAgentDraft {
+  const savedEmptyArgs =
+    removedIndex === undefined
+      ? draft.savedEmptyArgs
+      : draft.savedEmptyArgs
+          .filter((index) => index !== removedIndex)
+          .map((index) => (index > removedIndex ? index - 1 : index));
+  return { ...draft, args, savedEmptyArgs };
 }
 
 export function suggestedCustomAgentId(name: string): string {
@@ -112,7 +133,7 @@ export function customAgentInput(draft: CustomAgentDraft, saved: CustomAgentSumm
     id: draft.id.trim(),
     name: draft.name.trim(),
     command: draft.command.trim(),
-    args: draft.args.filter((arg, index) => arg !== "" || saved?.args[index] === ""),
+    args: draft.args.filter((arg, index) => arg !== "" || draft.savedEmptyArgs.includes(index)),
     env: draft.env
       .filter((row) => !blank(row))
       .map((row) => {

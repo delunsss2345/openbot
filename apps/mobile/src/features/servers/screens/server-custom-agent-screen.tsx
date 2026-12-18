@@ -20,6 +20,7 @@ import {
   customAgentReady,
   presetCustomAgentDraft,
   suggestedCustomAgentId,
+  updateCustomAgentArgs,
 } from "@/features/servers/model/custom-agent-draft";
 import type { ProviderAdmin } from "@/features/servers/model/provider-admin";
 import { useProviderAdmin, useServerCustomAgents } from "@/features/servers/model/use-server-providers";
@@ -257,7 +258,10 @@ function CustomAgentForm({
         itemPlaceholder={ARGUMENT_PLACEHOLDER}
         removeLabel={(position) => t("mobile.server.customAgents.removeArgument", { position })}
         disabled={busy}
-        onChange={(args) => edit({ args })}
+        onChange={(args, removedIndex) => {
+          setDraft((current) => updateCustomAgentArgs(current, args, removedIndex));
+          setError(null);
+        }}
       />
       <PairField
         title={t("mobile.server.customAgents.env")}

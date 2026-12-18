@@ -93,7 +93,7 @@ export function ListField({
   itemPlaceholder?: string;
   removeLabel: (position: number) => string;
   disabled: boolean;
-  onChange: (items: string[]) => void;
+  onChange: (items: string[], removedIndex?: number) => void;
 }) {
   const rows = useRowKeys(items.length);
   return (
@@ -105,7 +105,10 @@ export function ListField({
           disabled={disabled}
           onRemove={() => {
             rows.remove(index);
-            onChange(items.filter((_, position) => position !== index));
+            onChange(
+              items.filter((_, position) => position !== index),
+              index,
+            );
           }}
         >
           <View className="min-w-0 flex-1">
