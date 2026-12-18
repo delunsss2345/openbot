@@ -17,6 +17,7 @@ import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { parseCreateRoutine, parseUpdateRoutine } from "../src/main/ipc/agent-inputs";
+import { agentRoutinesPort } from "../src/renderer/src/features/conversation/routines-port";
 import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -330,6 +331,40 @@ try {
     assert.equal(routine(once.id).active, false, "A one-time routine ends after its run.");
     assert.deepEqual(current().errors, []);
     return { refusal, deliveries: deliveries(once.id), activeAfterRun: routine(once.id).active };
+  });
+
+  await step("A legacy metadata edit keeps the due occurrence", async () => {
+    setSystemTime(at("14:59"));
+    const schedule = { kind: "daily", time: "15:00" } satisfies Routine["trigger"]["schedule"];
+    const create = {
+      agentId: current().agentId,
+      name: "Due report",
+      instruction: "Write the report.",
+      active: true,
+      timezone: "UTC",
+      schedule,
+    };
+    const original = current().scheduler.create(create, { recordConversationEvent: false });
+    const port = agentRoutinesPort(current().agentId, {
+      api: {
+        listRoutines: async () => current().runs.list(current().agentId),
+        listRoutineRuns: async () => [],
+        createRoutine: async () => assert.fail("The metadata edit should not create a routine."),
+        updateRoutine: async (input) => update(input),
+        deleteRoutine: async () => {},
+        testRoutine: async () => assert.fail("The metadata edit should not test a routine."),
+        onEvent: () => () => {},
+      },
+    });
+    setSystemTime(at("15:01"));
+    const input = { ...create, routineId: original.id };
+    const saved = await port.save({ ...input, name: "Renamed report", scheduleChanged: false });
+    assert.equal(saved.routine.name, "Renamed report");
+    assert.equal(routine(original.id).trigger.id, original.trigger.id);
+    assert.equal(routine(original.id).trigger.nextRunAt, at("15:00").toISOString());
+    await port.save({ ...input, schedule: { kind: "daily", time: "15:45" }, scheduleChanged: true });
+    assert.notEqual(routine(original.id).trigger.id, original.trigger.id);
+    assert.equal(routine(original.id).trigger.nextRunAt, at("15:45").toISOString());
   });
 
   report.passed = true;

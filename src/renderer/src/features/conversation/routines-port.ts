@@ -26,6 +26,7 @@ export interface RoutineSaveInput {
   active: boolean;
   timezone: string;
   schedule: RoutineSchedule;
+  scheduleChanged?: boolean;
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
@@ -133,7 +134,18 @@ export function agentRoutinesPort(agentId: string, options: AgentRoutinesOptions
     checkScripts,
     list: () => api.listRoutines(agentId),
     listRuns: (routineId, limit) => api.listRoutineRuns({ agentId, routineId, limit }),
-    save: ({ routineId, name, instruction, active, timezone, schedule, limitPolicy, missedPolicy, runIn }) => {
+    save: ({
+      routineId,
+      name,
+      instruction,
+      active,
+      timezone,
+      schedule,
+      scheduleChanged,
+      limitPolicy,
+      missedPolicy,
+      runIn,
+    }) => {
       const policy = {
         ...(localHost && limitPolicy ? { limitPolicy } : {}),
         ...(localHost && missedPolicy ? { missedPolicy } : {}),
@@ -141,7 +153,15 @@ export function agentRoutinesPort(agentId: string, options: AgentRoutinesOptions
       };
       return (
         routineId
-          ? api.updateRoutine({ agentId, routineId, name, instruction, active, schedule, ...policy })
+          ? api.updateRoutine({
+              agentId,
+              routineId,
+              name,
+              instruction,
+              active,
+              ...(scheduleChanged === false ? {} : { schedule }),
+              ...policy,
+            })
           : api.createRoutine({ agentId, name, instruction, active, timezone, schedule, ...policy })
       ).then((routine) => ({ routine, secret: null }));
     },
@@ -201,13 +221,31 @@ export function channelRoutinesPort(
     checkScripts: false,
     list: () => api.listChannelRoutines(channelId),
     listRuns: (routineId, limit) => api.listChannelRoutineRuns({ channelId, routineId, limit }),
-    save: ({ routineId, name, instruction, active, timezone, schedule, limitPolicy, missedPolicy }) => {
+    save: ({
+      routineId,
+      name,
+      instruction,
+      active,
+      timezone,
+      schedule,
+      scheduleChanged,
+      limitPolicy,
+      missedPolicy,
+    }) => {
       const policy = localHost
         ? { ...(limitPolicy ? { limitPolicy } : {}), ...(missedPolicy ? { missedPolicy } : {}) }
         : {};
       return (
         routineId
-          ? api.updateChannelRoutine({ channelId, routineId, name, instruction, active, schedule, ...policy })
+          ? api.updateChannelRoutine({
+              channelId,
+              routineId,
+              name,
+              instruction,
+              active,
+              ...(scheduleChanged === false ? {} : { schedule }),
+              ...policy,
+            })
           : api.createChannelRoutine({ channelId, name, instruction, active, timezone, schedule, ...policy })
       ).then((routine) => ({ routine, secret: null }));
     },

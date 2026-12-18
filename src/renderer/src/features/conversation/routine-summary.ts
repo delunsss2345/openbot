@@ -25,6 +25,7 @@ export function routineActiveSaveInput(routine: RoutineEditorRecord, active: boo
     active,
     timezone: routine.timezone,
     schedule,
+    scheduleChanged: false,
     trigger:
       isEventRoutine(routine) && routine.trigger.kind === "webhook"
         ? { kind: "webhook", eventType: routine.trigger.eventType, filters: routine.trigger.filters }

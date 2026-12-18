@@ -598,6 +598,8 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
         timezone:
           (current.id ? draftBase?.timezone : undefined) ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"),
         schedule: current.schedule,
+        scheduleChanged:
+          !draftBase || JSON.stringify(current.schedule) !== JSON.stringify(routineScheduleOf(draftBase)),
         trigger: webhookTriggerOf(current) ?? { kind: "schedule", schedule: current.schedule },
         limitPolicy: current.limitPolicy,
         missedPolicy: current.missedPolicy,
