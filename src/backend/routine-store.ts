@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
+  RoutineCalendarInput,
   RoutineFields,
   RoutineLimitPolicy,
   RoutineMissedPolicy,
@@ -602,17 +603,25 @@ export class RoutineStore {
     );
   }
 
-  protected listRunRows(ownerId: string, routineId: string, limit = 50, withSkipped = false): OwnedRoutineRun[] {
+  protected listRunRows(
+    ownerId: string,
+    routineId: string,
+    limit = 50,
+    withSkipped = false,
+    range?: RoutineCalendarInput,
+  ): OwnedRoutineRun[] {
     const safeLimit = Math.max(1, Math.min(INPUT_LIMITS.routineRunsPage, limit));
+    const window = range ? " AND scheduled_for >= ? AND scheduled_for < ?" : "";
+    const order = range ? "scheduled_for" : "created_at";
     return databaseRows(
       this.database.connection
         .prepare(
           `SELECT ${this.runColumns}
            FROM ${this.tables.runTable}
-           WHERE routine_id = ? AND ${this.tables.ownerColumn} = ?${withSkipped ? "" : " AND missed_count IS NULL"}
-           ORDER BY created_at DESC, run_id DESC LIMIT ?`,
+           WHERE routine_id = ? AND ${this.tables.ownerColumn} = ?${withSkipped ? "" : " AND missed_count IS NULL"}${window}
+           ORDER BY ${order} DESC, run_id DESC LIMIT ?`,
         )
-        .all(routineId, ownerId, safeLimit),
+        .all(routineId, ownerId, ...(range ? [range.from, range.to] : []), safeLimit),
     ).map((row) => this.#run(row));
   }
 

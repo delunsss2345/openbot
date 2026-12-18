@@ -30,11 +30,11 @@ export function localRoutineCalendarSource(service: AgentService): RoutineCalend
       Effect.sync(() =>
         owner.kind === "agent" ? service.listRoutines(owner.agentId) : service.listChannelRoutines(owner.channelId),
       ),
-    runs: (owner, routineId, limit) =>
+    runs: (owner, routineId, limit, range) =>
       Effect.sync(() =>
         owner.kind === "agent"
-          ? service.listRoutineRuns({ agentId: owner.agentId, routineId, limit })
-          : service.listChannelRoutineRuns({ channelId: owner.channelId, routineId, limit }),
+          ? service.listRoutineRuns({ agentId: owner.agentId, routineId, limit, range })
+          : service.listChannelRoutineRuns({ channelId: owner.channelId, routineId, limit, range }),
       ),
   };
 }

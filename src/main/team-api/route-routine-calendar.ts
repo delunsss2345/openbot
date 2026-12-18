@@ -77,11 +77,11 @@ export async function routeRoutineCalendar(
       Effect.sync(() =>
         owner.kind === "agent" ? agents.listRoutines(owner.agentId) : agents.listChannelRoutines(owner.channelId),
       ),
-    runs: (owner, routineId, limit) =>
+    runs: (owner, routineId, limit, range) =>
       Effect.sync(() =>
         owner.kind === "agent"
-          ? agents.listRoutineRuns({ agentId: owner.agentId, routineId, limit })
-          : agents.listChannelRoutineRuns({ channelId: owner.channelId, routineId, limit }),
+          ? agents.listRoutineRuns({ agentId: owner.agentId, routineId, limit, range })
+          : agents.listChannelRoutineRuns({ channelId: owner.channelId, routineId, limit, range }),
       ),
   };
   const calendar = await runCauseEffect(

@@ -23,7 +23,12 @@ const DAY_BUCKET_MS = 15 * 60_000;
 export interface RoutineCalendarSource<E> {
   owners(): Effect.Effect<RoutineCalendarOwner[], E>;
   routines(owner: RoutineCalendarOwner): Effect.Effect<RoutineFields[], E>;
-  runs(owner: RoutineCalendarOwner, routineId: string, limit: number): Effect.Effect<RoutineRunFields[], E>;
+  runs(
+    owner: RoutineCalendarOwner,
+    routineId: string,
+    limit: number,
+    range: RoutineCalendarInput,
+  ): Effect.Effect<RoutineRunFields[], E>;
 }
 
 export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function* <E>(
@@ -35,6 +40,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
   pausedDayTimeZone?: string,
 ): Effect.fn.Return<RoutineCalendar, E> {
   const pausedDayOf = pausedDayTimeZone ? dayFinder(pausedDayTimeZone) : null;
+  const historyRange = { from: range.from.toISOString(), to: range.to.toISOString() };
   const owners = yield* source.owners();
   const lists = yield* Effect.forEach(
     owners,
@@ -49,7 +55,7 @@ export const buildRoutineCalendar = Effect.fn("RoutineCalendar.build")(function*
         const history =
           range.from.getTime() < now.getTime()
             ? yield* source
-                .runs(owner, routine.id, INPUT_LIMITS.routineRunsPage)
+                .runs(owner, routine.id, INPUT_LIMITS.routineRunsPage, historyRange)
                 .pipe(Effect.catchIf(isReplyTooLarge, () => Effect.succeed([])))
             : [];
         yield* Effect.callback<void>((resume) => {

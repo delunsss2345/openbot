@@ -4,6 +4,7 @@ import type {
   ChannelRoutineRun,
   ChannelRoutineRunStatus,
   CreateChannelRoutineInput,
+  RoutineCalendarInput,
   UpdateChannelRoutineInput,
 } from "@openbot/contracts/ipc";
 import type { OpenBotDatabase } from "./openbot-database";
@@ -54,8 +55,14 @@ export class ChannelRoutineStore extends RoutineStore {
     return this.importRunRows(routineId, channelId, runs);
   }
 
-  listRuns(channelId: string, routineId: string, limit = 50, withSkipped = false): ChannelRoutineRun[] {
-    return this.listRunRows(channelId, routineId, limit, withSkipped).map(toChannelRun);
+  listRuns(
+    channelId: string,
+    routineId: string,
+    limit = 50,
+    withSkipped = false,
+    range?: RoutineCalendarInput,
+  ): ChannelRoutineRun[] {
+    return this.listRunRows(channelId, routineId, limit, withSkipped, range).map(toChannelRun);
   }
 
   pendingRuns(): ChannelRoutineRun[] {

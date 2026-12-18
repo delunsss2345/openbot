@@ -13,6 +13,7 @@ import type {
   QueueDelivery,
   QueueDeliveryStatus,
   Routine,
+  RoutineCalendarInput,
   RoutineConversationEventAction,
   RoutineMissedRuns,
   RoutineRun,
@@ -683,11 +684,11 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.#routines.importRuns(agentId, routineId, runs);
   }
 
-  listRuns(input: ListRoutineRunsInput, withSkipped = false): RoutineRun[] {
+  listRuns(input: ListRoutineRunsInput & { range?: RoutineCalendarInput }, withSkipped = false): RoutineRun[] {
     this.#conversation.requireKnownAgent(input.agentId);
     if (!this.#routines.getRecord(input.agentId, input.routineId))
       throw new RoutineInputError(sourceText("error.backend.routineGone"));
-    return this.#routines.listRuns(input.agentId, input.routineId, input.limit, withSkipped);
+    return this.#routines.listRuns(input.agentId, input.routineId, input.limit, withSkipped, input.range);
   }
 
   handleTool(

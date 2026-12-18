@@ -7,6 +7,7 @@ import {
   channelRunStatusForTasks,
   type DeleteChannelRoutineInput,
   type ListChannelRoutineRunsInput,
+  type RoutineCalendarInput,
   type TestChannelRoutineInput,
   type UpdateChannelRoutineInput,
 } from "@openbot/contracts/ipc";
@@ -70,12 +71,16 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
     return this.#routines.importRuns(this.#requireChannel(channelId), routineId, runs);
   }
 
-  listRuns(input: ListChannelRoutineRunsInput, withSkipped = false): ChannelRoutineRun[] {
+  listRuns(
+    input: ListChannelRoutineRunsInput & { range?: RoutineCalendarInput },
+    withSkipped = false,
+  ): ChannelRoutineRun[] {
     return this.#routines.listRuns(
       this.#requireChannel(input.channelId),
       input.routineId,
       input.limit ?? 50,
       withSkipped,
+      input.range,
     );
   }
 

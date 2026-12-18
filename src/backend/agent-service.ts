@@ -115,6 +115,7 @@ import type {
   RespondToBrowserTakeoverInput,
   RespondToPromptInput,
   Routine,
+  RoutineCalendarInput,
   RoutineRun,
   RunQueuedMessageAsTaskInput,
   SaveAgentProfileInput,
@@ -3508,7 +3509,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#channelRoutines.importRuns(channelId, routineId, runs);
   }
 
-  listRoutineRuns(input: ListRoutineRunsInput, withSkipped = false): RoutineRun[] {
+  listRoutineRuns(input: ListRoutineRunsInput & { range?: RoutineCalendarInput }, withSkipped = false): RoutineRun[] {
     return this.#routines.listRuns(input, withSkipped);
   }
 
@@ -3558,7 +3559,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
-  listChannelRoutineRuns(input: ListChannelRoutineRunsInput, withSkipped = false): ChannelRoutineRun[] {
+  listChannelRoutineRuns(
+    input: ListChannelRoutineRunsInput & { range?: RoutineCalendarInput },
+    withSkipped = false,
+  ): ChannelRoutineRun[] {
     return this.#channelRoutines.listRuns(input, withSkipped);
   }
 

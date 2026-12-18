@@ -1,6 +1,7 @@
 import type {
   CreateRoutineInput,
   Routine,
+  RoutineCalendarInput,
   RoutineRun,
   RoutineRunStatus,
   UpdateRoutineInput,
@@ -124,8 +125,14 @@ export class AgentRoutineStore extends RoutineStore {
     return this.importRunRows(routineId, agentId, runs);
   }
 
-  listRuns(agentId: string, routineId: string, limit = 50, withSkipped = false): RoutineRun[] {
-    return this.listRunRows(agentId, routineId, limit, withSkipped).map(toRun);
+  listRuns(
+    agentId: string,
+    routineId: string,
+    limit = 50,
+    withSkipped = false,
+    range?: RoutineCalendarInput,
+  ): RoutineRun[] {
+    return this.listRunRows(agentId, routineId, limit, withSkipped, range).map(toRun);
   }
 
   pendingRuns(): RoutineRun[] {
