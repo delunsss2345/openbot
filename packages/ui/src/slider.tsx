@@ -97,11 +97,13 @@ export function SeekSlider(props: SeekSliderProps): JSX.Element {
   let userChange = false;
   let lastValue = props.value;
   const startUserChange = () => {
+    if (props.disabled) return false;
     userChange = true;
     lastValue = props.value;
+    return true;
   };
   const startPointerChange = () => {
-    startUserChange();
+    if (!startUserChange()) return;
     document.addEventListener("pointerup", () => endChange(lastValue), { once: true });
   };
   let reportedThisTask = false;
@@ -117,7 +119,7 @@ export function SeekSlider(props: SeekSliderProps): JSX.Element {
   function endChange(value: number): void {
     if (!userChange) return;
     userChange = false;
-    props.onChangeEnd(value);
+    if (!props.disabled) props.onChangeEnd(value);
   }
   return (
     <SliderPrimitive.Root
