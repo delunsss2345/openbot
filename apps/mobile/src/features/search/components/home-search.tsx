@@ -205,6 +205,7 @@ export function useHomeSearch(): HomeSearch {
   const targetMatches = canUseTasks && !target ? matchTargets(agents, query) : null;
 
   const openNow = useRef(false);
+  const searchSession = useRef(0);
   const prepare = useCallback(() => setPrepared(true), []);
   const openSearch = useCallback(() => {
     openNow.current = true;
@@ -228,6 +229,7 @@ export function useHomeSearch(): HomeSearch {
     setPrepared(false);
   }, []);
   const closeSearch = useCallback(() => {
+    searchSession.current += 1;
     openNow.current = false;
     input.current?.blur();
     Keyboard.dismiss();
@@ -269,21 +271,25 @@ export function useHomeSearch(): HomeSearch {
       const task = text.trim();
       if (!task || sending) return;
       setSending(true);
+      const session = searchSession.current;
+      const finish = (ok: boolean) => {
+        if (session !== searchSession.current) return;
+        closeSearch();
+        setResult({ id: Date.now(), agent, text: task, ok });
+      };
       const attempt = taskStartId(agent.serverId, agent.id, task);
       workspace()
         .startAgentTask({ agentId: agent.id, text: task, clientMessageId: attempt.id }, agent.serverId)
         .then(
           () => {
             void haptics.notification("success");
-            closeSearch();
-            setResult({ id: Date.now(), agent, text: task, ok: true });
+            finish(true);
           },
           (error: unknown) => {
             attempt.failed();
             reportMobileNotification(error, "agent", "banner");
             void haptics.notification("error");
-            closeSearch();
-            setResult({ id: Date.now(), agent, text: task, ok: false });
+            finish(false);
           },
         )
         .finally(() => setSending(false));
