@@ -1076,13 +1076,13 @@ export class RoutineScheduler implements RoutineDueSource {
             return null;
           changedAgents.add(current.agentId);
           if (current.trigger.schedule.kind === "once") return this.#routines.recordDue(current, now, null);
-          const runOpen = this.#hasLiveRun(current.agentId, current.id);
-          const skipReason = runOpen
-            ? sourceText("status.agent.routineSkippedRunOpen")
-            : current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId)
+          const overlapReason = this.#overlapSkipReason(current.agentId, current.id);
+          const skipReason =
+            overlapReason ??
+            (current.limitPolicy === "skip" && this.#hooks.usageLimited(current.agentId)
               ? sourceText("status.agent.routineSkippedUsageLimit")
-              : null;
-          if (runOpen) agentsWithOpenRuns.add(current.agentId);
+              : null);
+          if (overlapReason) agentsWithOpenRuns.add(current.agentId);
           return this.#routines.recordDue(current, now, skipReason);
         }).pipe(
           Effect.catch((failure) =>
@@ -1105,13 +1105,20 @@ export class RoutineScheduler implements RoutineDueSource {
     );
   });
 
-  #hasLiveRun(agentId: string, routineId: string): boolean {
-    return this.#routines.activeRuns(agentId, routineId).some((run) => {
-      if (this.#dispatching.has(run.id)) return true;
-      if (!run.deliveryId) return false;
+  #overlapSkipReason(agentId: string, routineId: string): string | null {
+    const runOpen = sourceText("status.agent.routineSkippedRunOpen");
+    let waitingForLimit = false;
+    for (const run of this.#routines.activeRuns(agentId, routineId)) {
+      if (this.#dispatching.has(run.id)) return runOpen;
+      if (!run.deliveryId) continue;
       const status = this.#mailbox.getDelivery(run.deliveryId)?.delivery.status;
-      return status === "queued" || status === "starting" || status === "running";
-    });
+      if (status === "starting" || status === "running") return runOpen;
+      if (status !== "queued") continue;
+      const taskId = this.#mailbox.taskIdForDelivery(run.deliveryId);
+      if (this.#hooks.queueHold(agentId, taskId) !== "usage-limit") return runOpen;
+      waitingForLimit = true;
+    }
+    return waitingForLimit ? sourceText("status.agent.routineSkippedUsageLimit") : null;
   }
 
   readonly #dispatchRun = Effect.fn("RoutineScheduler.dispatchRun")(function* (
