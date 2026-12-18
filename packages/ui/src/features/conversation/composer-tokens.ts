@@ -14,20 +14,21 @@ export const MENTION_PATTERN = /@\[([^\]]+)]\(([^)]+)\)/g;
 
 export function truncateComposerValue(value: string, limit: number): string {
   if (value.length <= limit) return value;
+  const cutoff = /[\uD800-\uDBFF]/u.test(value.charAt(limit - 1)) ? limit - 1 : limit;
   let result = "";
   let cursor = 0;
   for (const match of value.matchAll(MENTION_PATTERN)) {
     const index = match.index ?? 0;
     const text = value.slice(cursor, index);
-    if (result.length + text.length >= limit) {
-      return result + text.slice(0, limit - result.length);
+    if (result.length + text.length >= cutoff) {
+      return result + text.slice(0, cutoff - result.length);
     }
     result += text;
-    if (result.length + match[0].length > limit) return result;
+    if (result.length + match[0].length > cutoff) return result;
     result += match[0];
     cursor = index + match[0].length;
   }
-  return result + value.slice(cursor, cursor + limit - result.length);
+  return result + value.slice(cursor, cursor + cutoff - result.length);
 }
 
 type TokenText = Pick<TextValue, "t" | "format">;
