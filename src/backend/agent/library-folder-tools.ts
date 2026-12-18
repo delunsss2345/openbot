@@ -101,7 +101,12 @@ function ownFolder(own: readonly LibraryFolder[], path: string): LibraryFolder {
   for (const name of folderPathNames(path)) {
     const wanted = name.toLocaleLowerCase();
     const parentId = found?.id;
-    found = own.find((candidate) => candidate.parentId === parentId && candidate.name.toLocaleLowerCase() === wanted);
+    const matches = own.filter(
+      (candidate) => candidate.parentId === parentId && candidate.name.toLocaleLowerCase() === wanted,
+    );
+    if (matches.length > 1)
+      throw new Error(`The Library folder path "${path}" matches multiple folders. Rename one before using the path.`);
+    found = matches[0];
     if (!found) break;
   }
   if (!found)

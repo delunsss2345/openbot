@@ -50,6 +50,7 @@ export type LibraryFolderRefusalReason =
   | "unknown-file"
   | "other-agent"
   | "taken-id"
+  | "taken-name"
   | "into-itself";
 
 export class LibraryFolderRefusal extends Error {
@@ -204,6 +205,20 @@ function samePlacement(left: Record<string, string>, right: Record<string, strin
   return keys.length === Object.keys(right).length && keys.every((fileId) => left[fileId] === right[fileId]);
 }
 
+function requireUniqueFolderName(folders: readonly LibraryFolder[], folder: LibraryFolder): void {
+  const name = folder.name.toLocaleLowerCase();
+  if (
+    folders.some(
+      (candidate) =>
+        candidate.id !== folder.id &&
+        candidate.agentId === folder.agentId &&
+        candidate.parentId === folder.parentId &&
+        candidate.name.toLocaleLowerCase() === name,
+    )
+  )
+    refuse("taken-name");
+}
+
 export function applyLibraryFolderAction(
   current: LibraryFoldersSnapshot,
   action: LibraryFolderAction,
@@ -224,6 +239,7 @@ export function applyLibraryFolderAction(
         action.parentId === undefined
           ? { id: action.id, agentId: action.agentId, name }
           : { id: action.id, agentId: action.agentId, name, parentId: action.parentId };
+      requireUniqueFolderName(current.folders, folder);
       return {
         revision,
         folders: [...current.folders, folder],
@@ -234,6 +250,7 @@ export function applyLibraryFolderAction(
       const folder = requireFolder(current, action.folderId);
       const name = libraryFolderName(action.name);
       if (name === folder.name) return current;
+      requireUniqueFolderName(current.folders, { ...folder, name });
       return {
         ...current,
         revision,
@@ -266,6 +283,7 @@ export function applyLibraryFolderAction(
         action.parentId === null
           ? { id: moved.id, agentId: moved.agentId, name: moved.name }
           : { id: moved.id, agentId: moved.agentId, name: moved.name, parentId: action.parentId };
+      if (moved.parentId !== next.parentId) requireUniqueFolderName(current.folders, next);
       const rest = current.folders.filter((folder) => folder.id !== moved.id);
       const at = action.beforeFolderId === null ? -1 : rest.findIndex((folder) => folder.id === action.beforeFolderId);
       const folders = at < 0 ? [...rest, next] : [...rest.slice(0, at), next, ...rest.slice(at)];
@@ -292,6 +310,7 @@ export function applyLibraryFolderAction(
         if (folders.length >= LIBRARY_FOLDER_LIMITS.folders) refuse("folder-limit");
         if (!context.agentIds.has(entry.folder.agentId)) refuse("unknown-agent");
         const folder = { ...entry.folder, name: libraryFolderName(entry.folder.name) };
+        requireUniqueFolderName(folders, folder);
         folders.splice(Math.min(entry.index, folders.length), 0, folder);
       }
       const restored = normalizeLibraryFolders({ revision, folders, placement: {} }).folders;

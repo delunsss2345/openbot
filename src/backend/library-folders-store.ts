@@ -64,6 +64,8 @@ function refusalText(reason: LibraryFolderRefusalReason): string {
       return sourceText("error.backend.libraryFolderOtherAgent");
     case "into-itself":
       return sourceText("error.backend.libraryFolderMoveInvalid");
+    case "taken-name":
+      return sourceText("error.kind.conflict");
     case "taken-id":
       return "Invalid library folder.";
   }
@@ -143,12 +145,14 @@ export class LibraryFoldersStore {
             const parentId = path.at(-1)?.id;
             const name = libraryFolderNameOrRefusal(rawName);
             const wanted = name.toLocaleLowerCase();
-            let folder = next.folders.find(
+            const matching = next.folders.filter(
               (candidate) =>
                 candidate.agentId === agentId &&
                 candidate.parentId === parentId &&
                 candidate.name.toLocaleLowerCase() === wanted,
             );
+            if (matching.length > 1) throw new LibraryFolderChangeRefused("taken-name");
+            let folder = matching[0];
             if (!folder) {
               const id = randomUUID();
               next = apply(
