@@ -1,4 +1,4 @@
-import { createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { SIDEBAR_NO_LIST_FILTER, type SidebarFolderNode, type SidebarListFilter } from "../sidebar-list-filter";
 import {
   SIDEBAR_ALL_TAB_ID,
@@ -25,6 +25,17 @@ export function createSidebarTabStore(deps: {
     tabsSupported() ? sidebarTabsFor(chosenTabIds(), deps.filterFolders()) : [],
   );
   const [chosenTab, setChosenTab] = createSignal(SIDEBAR_ALL_TAB_ID);
+  createEffect(tabs, (next, previous) => {
+    const id = chosenTab();
+    const before = previous?.find((tab) => tab.id === id && tab.folder !== null);
+    const after = next.find((tab) => tab.id === id && tab.folder !== null);
+    if (!before || !after || sidebarListFiltersMatch(before.filter, after.filter)) return;
+
+    const filter = deps.listFilter();
+    if (sidebarListFiltersMatch(filter, { ...filter, folders: before.filter.folders })) {
+      deps.setListFilter({ ...filter, folders: after.filter.folders });
+    }
+  });
   const activeTab = createMemo((): SidebarTab | undefined => {
     const filter = deps.listFilter();
     const list = tabs();
