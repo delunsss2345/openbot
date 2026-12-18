@@ -8,6 +8,8 @@ export const messages = defineMessages("error.agent", {
     "History is unavailable for this request. Read recent history again, or use channel_history for channel work.",
   "error.agent.historyArgumentsInvalid":
     "Incorrect history arguments: {detail} Correct the arguments and try again. openbot.tool_describe gives the schema.",
+  "error.agent.mcpTaskReplyAttachmentUnavailable":
+    "Attaching files with this tool is unavailable for tasks started through an MCP connection. Return the result as text.",
   "error.agent.toolRequestInvalid":
     "Invalid tool discovery arguments. Use the declared schema and an original qualified tool name.",
   "error.agent.toolCallArgumentsNotObject":

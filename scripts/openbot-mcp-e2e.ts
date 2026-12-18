@@ -365,7 +365,7 @@ export async function checkOpenBotMcp(
     );
     const request = {
       requestId: "attach",
-      text: "Read this file",
+      text: "Read this file. STEP:mcp-reply-attach",
       files: [{ name: "sample.txt", mimeType: "text/plain", data: Buffer.from("Sample data").toString("base64") }],
     };
     const response = await call(published, request, reviewer);

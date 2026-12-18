@@ -989,8 +989,13 @@ export class OpenBotToolRouter {
                     Effect.orElseSucceed(() => null),
                   )
                 : null;
-            if (!request.signal?.aborted && client.running)
-              client.respond(request.id, delegated ?? openBotToolFailure(sourceText("error.agent.toolRequestInvalid")));
+            if (!request.signal?.aborted && client.running) {
+              const error =
+                call?.namespace === "openbot" && call.tool === "attach_files_to_response"
+                  ? sourceText("error.agent.mcpTaskReplyAttachmentUnavailable")
+                  : sourceText("error.agent.toolRequestInvalid");
+              client.respond(request.id, delegated ?? openBotToolFailure(error));
+            }
             return;
           }
           if (params.namespace === "openbot") {

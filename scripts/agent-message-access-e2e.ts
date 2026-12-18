@@ -450,6 +450,7 @@ try {
       "mcp-approved": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "STEP:mcp-loop" } },
       "mcp-loop": { tool: "list_agents", args: {} },
       "mcp-delegate": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "MCP forwarding" } },
+      "mcp-reply-attach": { tool: "attach_files_to_response", args: { paths: ["sample.txt"] } },
       "member-list": { tool: "list_agents", args: {} },
       "person-list": { tool: "list_agents", args: {} },
       "member-send-secret": {
@@ -664,6 +665,15 @@ try {
         latestTurnAnswer(database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null,
     },
     pass,
+  );
+  const mcpAttachment = await stepResult("mcp-reply-attach");
+  pass(
+    "MCP task reply attachments report the availability limit",
+    !mcpAttachment.success &&
+      mcpAttachment.text.includes(
+        "Attaching files with this tool is unavailable for tasks started through an MCP connection.",
+      ),
+    mcpAttachment.text,
   );
   await waitFor("the revoked request to fail", () => mailbox.getDelivery(revokedReceipt)?.delivery.status === "failed");
   pass(
