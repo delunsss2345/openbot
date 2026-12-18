@@ -58,12 +58,9 @@ function useSearchSettings(channelsSupported: boolean): MobileSearchSetting[] {
       { id: "animations", title: t("mobile.settings.animations.title"), detail: app },
       { id: "language", title: t("mobile.settings.language.title"), detail: app },
       { id: "haptics", title: t("mobile.settings.feedback.haptics"), detail: app },
+      { id: "notifications", title: t("mobile.settings.notifications.title"), detail: app },
     ];
-    if (isIOS)
-      pages.push(
-        { id: "notifications", title: t("mobile.settings.notifications.title"), detail: app },
-        { id: "liveActivities", title: t("mobile.settings.liveActivities.title"), detail: app },
-      );
+    if (isIOS) pages.push({ id: "liveActivities", title: t("mobile.settings.liveActivities.title"), detail: app });
     pages.push(
       { id: "privacy", title: t("mobile.settings.privacy.title"), detail: app },
       { id: "conversations", title: t("mobile.settings.conversations.title"), detail: app },
