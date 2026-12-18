@@ -10,7 +10,9 @@ import { Link } from "@tanstack/solid-router";
 import { createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { landingAnalytics } from "../../lib/analytics";
 import {
+  limitMarketplaceQuery,
   MARKETPLACE_APPS_ROUTE,
+  MARKETPLACE_QUERY_MAX_LENGTH,
   MARKETPLACE_ROUTE,
   MARKETPLACE_SKILLS_ROUTE,
   MARKETPLACE_TAB_ROUTES,
@@ -283,6 +285,7 @@ function SearchField(props: { label: string; value: string; onInput: (value: str
       <input
         class="marketplace-site-search-input"
         type="search"
+        maxlength={MARKETPLACE_QUERY_MAX_LENGTH}
         aria-label={props.label}
         placeholder={t("marketplace.search.placeholder")}
         value={props.value}
@@ -334,8 +337,9 @@ function MarketplaceIndexContent(props: MarketplaceIndexPageProps) {
   const [query, setQuery] = createSignal(untrack(() => props.query ?? ""));
   const addressQuery = () => (query().trim() === "" ? undefined : query());
   const type = (value: string) => {
-    setQuery(value);
-    props.onQuery(value);
+    const text = limitMarketplaceQuery(value);
+    setQuery(text);
+    props.onQuery(text);
   };
   const isApps = () => props.tab === "apps";
   const catalogTab = (): CatalogTab => (props.tab === "skills" ? "skills" : "agents");

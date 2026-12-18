@@ -18,12 +18,16 @@ interface MarketplaceSearch {
   category?: SkillCategory | undefined;
 }
 
-const MAX_QUERY_LENGTH = 100;
+export const MARKETPLACE_QUERY_MAX_LENGTH = 100;
+
+export function limitMarketplaceQuery(query: string): string {
+  return query.slice(0, MARKETPLACE_QUERY_MAX_LENGTH);
+}
 
 export function marketplaceSearch(value: unknown): MarketplaceSearch {
   if (!isDynamicRecord(value)) return {};
   const raw = value.q;
-  const query = typeof raw === "string" || typeof raw === "number" ? String(raw).slice(0, MAX_QUERY_LENGTH) : "";
+  const query = typeof raw === "string" || typeof raw === "number" ? limitMarketplaceQuery(String(raw)) : "";
   const category = SKILL_CATEGORIES.find((item) => item === value.category);
   return { q: query.trim() === "" ? undefined : query, category };
 }
@@ -33,7 +37,8 @@ export function marketplaceAppsSearch(value: unknown): Pick<MarketplaceSearch, "
 }
 
 export function withMarketplaceQuery(query: string) {
-  const q = query.trim() === "" ? undefined : query.slice(0, MAX_QUERY_LENGTH);
+  const text = limitMarketplaceQuery(query);
+  const q = text.trim() === "" ? undefined : text;
   return <Search extends MarketplaceSearch>(previous: Search): Search => ({ ...previous, q });
 }
 
