@@ -151,8 +151,8 @@ export function ServerLibrary(props: ServerLibraryProps) {
   onCleanup(cancelOpen);
 
   async function open(file: StoredFileRow, origin: HTMLElement | undefined): Promise<void> {
-    if (!canPreviewAttachment(file) || !file.previewUrl) return act(file, "open");
     const request = ++openRequest;
+    if (!canPreviewAttachment(file) || !file.previewUrl) return act(file, "open");
     try {
       const preview = await attachmentFilePreview(file);
       if (request !== openRequest) return;
