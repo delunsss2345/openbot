@@ -31,7 +31,6 @@ import {
   agentExclusion,
   decodeSearchCursor,
   emptySearchPage,
-  encodeSearchCursor,
   escapeLike,
   type MessageSearchPlan,
   normalizeSearchQuery,
@@ -783,18 +782,24 @@ export class ConversationQueries {
   ): ConversationFileSearchPage {
     const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase();
     const limit = pageLimit(requestedLimit);
-    const offset = cursor ? decodeSearchCursor(cursor) : 0;
+    const key = cursor?.startsWith("k:") ? decodeFileSearchCursor(cursor) : null;
+    const offset = cursor && !key ? decodeSearchCursor(cursor) : 0;
+    const boundary = key ? "AND (attachment.created_at, attachment.attachment_id) < (?, ?)" : "";
     const threadId = "substr(attachment.owner_id, 1, instr(attachment.owner_id, ':') - 1)";
     const messageId = "substr(attachment.owner_id, instr(attachment.owner_id, ':') + 1)";
     const nameFilter = normalized
       ? `AND ${LOWERCASE_FUNCTION}(${COLLAPSE_WHITESPACE_FUNCTION}(attachment.name)) LIKE ? ESCAPE '\\'`
       : "";
     const exclusion = agentExclusion(excludedAgentIds);
-    const parameters = [...(normalized ? [`%${escapeLike(normalized)}%`] : []), ...exclusion.parameters];
+    const parameters = [
+      ...(normalized ? [`%${escapeLike(normalized)}%`] : []),
+      ...exclusion.parameters,
+      ...(key ? [key.createdAt, key.attachmentId] : []),
+    ];
     const rows = databaseRows(
       this.#core.connection
         .prepare(
-          `SELECT thread.agent_id, message.message_id, attachment.created_at, attachment.metadata_json
+          `SELECT thread.agent_id, message.message_id, attachment.created_at, attachment.attachment_id, attachment.metadata_json
            FROM projection_attachments attachment
            JOIN projection_threads thread ON thread.thread_id = ${threadId}
            JOIN projection_thread_messages message
@@ -805,6 +810,7 @@ export class ConversationQueries {
              ${nameFilter}
              ${exclusion.sql}
              ${SIDE_THREAD_EXCLUSION}
+             ${boundary}
            ORDER BY attachment.created_at DESC, attachment.attachment_id DESC
            LIMIT ? OFFSET ?`,
         )
@@ -823,7 +829,8 @@ export class ConversationQueries {
         },
       ];
     });
-    return { results, nextCursor: hasMore ? encodeSearchCursor(offset + limit) : null };
+    const last = rows[limit - 1];
+    return { results, nextCursor: hasMore && last ? fileSearchCursor(last) : null };
   }
 
   #conversationPageRows(
@@ -1185,4 +1192,23 @@ function decodeConversationCursor(value: string): ConversationPageCursor | Conve
   } catch {
     throw new Error("The conversation page cursor is invalid.");
   }
+}
+
+function fileSearchCursor(row: DynamicRecord): string {
+  const createdAt = requiredStringColumn(row, "created_at");
+  const attachmentId = requiredStringColumn(row, "attachment_id");
+  return `k:${Buffer.from(JSON.stringify({ createdAt, attachmentId }), "utf8").toString("base64url")}`;
+}
+
+function decodeFileSearchCursor(cursor: string): { createdAt: string; attachmentId: string } {
+  try {
+    if (cursor.length > 2_048 || !/^k:[A-Za-z0-9_-]+$/.test(cursor)) throw new Error("invalid cursor");
+    const parsed = JSON.parse(Buffer.from(cursor.slice(2), "base64url").toString("utf8"));
+    if (isDynamicRecord(parsed) && isString(parsed.createdAt) && isString(parsed.attachmentId)) {
+      return { createdAt: parsed.createdAt, attachmentId: parsed.attachmentId };
+    }
+  } catch {
+    // Keep the same error as legacy file search cursors.
+  }
+  throw new Error("The conversation search cursor is invalid.");
 }
