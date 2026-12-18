@@ -554,9 +554,9 @@ export class ConversationWriter {
           "DELETE FROM projection_thread_messages WHERE thread_id = ? AND message_id = ?",
         );
         const deletedAt = new Date().toISOString();
-        for (const messageId of deletedMessageIds) recordDeletedThreadMessage(db, input.threadId, messageId, deletedAt);
         for (const messageId of removedMessageIds) {
-          if (!pendingDeletions.has(messageId)) moveReadCursorsBeforeRemoval(db, input.threadId, messageId);
+          if (pendingDeletions.has(messageId)) recordDeletedThreadMessage(db, input.threadId, messageId, deletedAt);
+          else moveReadCursorsBeforeRemoval(db, input.threadId, messageId);
           deleteAttachments.run(`${input.threadId}:${messageId}`);
           deleteMessage.run(input.threadId, messageId);
         }
