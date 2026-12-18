@@ -49,6 +49,7 @@ type SearchTab = (typeof SEARCH_TABS)[number];
 export interface GlobalSearchChannel {
   id: string;
   name: string;
+  title?: string | undefined;
   detail?: string | undefined;
 }
 
@@ -203,7 +204,7 @@ function resultSearchText(result: ResultData): string {
         `${result.agent.name} ${result.agent.title} ${result.agent.description} ${result.agent.preview}`,
       );
     case "channel":
-      return normalizedSearchText(result.channel.name);
+      return normalizedSearchText(`${result.channel.name} ${result.channel.title ?? ""}`);
     case "message":
       return normalizedSearchText(
         `${messagePreview(result.message)} ${result.agent.name} ${result.agent.title} ${result.agent.description}`,
