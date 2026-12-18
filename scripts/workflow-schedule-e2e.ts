@@ -387,6 +387,36 @@ try {
   );
   check("a one-time schedule ends after its run", (await app.nextDueAt(once.summary.id)) === null);
 
+  const past = graphOf(onceSchedule, "notify");
+  const refusedPast = { message: "The time of this one-time routine is in the past. Choose a later date or time." };
+  await assert.rejects(runCauseEffect(app.workflows.create({ title: "Past Once", graph: past })), refusedPast);
+  const empty = await runCauseEffect(app.workflows.create({ title: "Empty" }));
+  await assert.rejects(
+    runCauseEffect(
+      app.workflows.saveGraph({ workflowId: empty.summary.id, baseRevision: empty.revision, graph: past }),
+    ),
+    refusedPast,
+  );
+  const keptEmpty = await runCauseEffect(app.workflows.get(empty.summary.id));
+  check(
+    "a past one-time schedule cannot be added",
+    keptEmpty.revision === empty.revision && !keptEmpty.triggers.length,
+  );
+  const completed = await runCauseEffect(app.workflows.get(once.summary.id));
+  const editedCompleted = await runCauseEffect(
+    app.workflows.saveGraph({
+      workflowId: completed.summary.id,
+      baseRevision: completed.revision,
+      graph: graphOf(onceSchedule, "approval"),
+    }),
+  );
+  check(
+    "an unchanged completed trigger can still be edited",
+    editedCompleted.ok && (await app.nextDueAt(completed.summary.id)) === null,
+  );
+  const copied = await runCauseEffect(app.workflows.createCopy({ title: "Copied Once", graph: past }));
+  check("a copy of a completed schedule stays disarmed", (await app.nextDueAt(copied.summary.id)) === null);
+
   const model = await runCauseEffect(app.workflows.create({ title: "Daily summary" }));
   const modelSchedule: RoutineSchedule = { kind: "once", date: "2026-10-24", time: "14:30" };
   assert.ok(

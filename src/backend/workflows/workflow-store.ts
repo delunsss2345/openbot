@@ -164,7 +164,7 @@ export class WorkflowStore {
       this.#database.connection
         .prepare("INSERT INTO workflows (workflow_id, title, paused, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
         .run(workflowId, input.title.trim(), input.paused ? 1 : 0, at, at);
-      this.#writeGraph(workflowId, graph, now);
+      this.#writeGraph(workflowId, graph, now, values);
       return this.#requireDetail(workflowId);
     });
   }
@@ -366,7 +366,7 @@ export class WorkflowStore {
       const current = this.#requireDetail(workflowId);
       if (current.needsNewerApp) throw newerSteps();
       this.#addVersion(workflowId, current.revision, "restore", current.graph, now);
-      this.#writeGraph(workflowId, graph, now);
+      this.#writeGraph(workflowId, graph, now, "saved");
       this.#bumpRevision(workflowId, now);
       return this.#requireDetail(workflowId);
     });
@@ -441,7 +441,7 @@ export class WorkflowStore {
     if (graph.nodes.some(placeholder)) throw newerSteps();
   }
 
-  #writeGraph(workflowId: string, graph: WorkflowGraph, now: Date): void {
+  #writeGraph(workflowId: string, graph: WorkflowGraph, now: Date, values: "new" | "saved" = "new"): void {
     const db = this.#database.connection;
     const at = now.toISOString();
     const kept = new Set(graph.nodes.map((node) => node.id));
@@ -529,6 +529,9 @@ export class WorkflowStore {
       const before = previous.get(nodeId);
       if (before?.kind === kind && before.schedule_json === scheduleJson && before.timezone === timezone) continue;
       const nextDueAt = kind === "schedule" && node.schedule ? this.#nextDueAt(node.schedule, timezone, now) : null;
+      if (values === "new" && kind === "schedule" && node.schedule?.kind === "once" && nextDueAt === null) {
+        throw new WorkflowStoreError({ code: "refused", message: sourceText("error.backend.routineOncePassed") });
+      }
       upsertTrigger.run(workflowId, nodeId, kind, timezone, scheduleJson, nextDueAt, at);
     }
     db.prepare("UPDATE workflows SET strokes_json = ?, updated_at = ? WHERE workflow_id = ?").run(
