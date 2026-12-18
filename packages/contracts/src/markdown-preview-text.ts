@@ -145,11 +145,24 @@ function listLines(token: Tokens.List, depth: number): string[] {
   return token.items.flatMap((item, index) => {
     const marker = token.ordered ? `${start + index}.` : "•";
     const indent = "  ".repeat(depth);
-    const nested = item.tokens.filter(isList);
-    const text = inlineText(item.tokens.filter((child) => !isList(child)))
-      .replace(/\n+/gu, " ")
-      .trim();
-    return [`${indent}${marker} ${text}`, ...nested.flatMap((list) => listLines(list, depth + 1))];
+    const heading = `${indent}${marker}`;
+    const continuation = indent + " ".repeat(marker.length + 1);
+    const lines: string[] = [];
+    for (const child of item.tokens) {
+      if (isList(child)) {
+        if (lines.length === 0) lines.push(heading);
+        lines.push(...listLines(child, depth + 1));
+        continue;
+      }
+
+      const text = plainText(child);
+      const body = child.type === "code" ? text : text.replace(/\n+/gu, " ").trim();
+      if (!body) continue;
+      const [first = "", ...rest] = body.split("\n");
+      lines.push(`${lines.length === 0 ? `${heading} ` : continuation}${first}`);
+      for (const line of rest) lines.push(line ? continuation + line : "");
+    }
+    return lines.length > 0 ? lines : [heading];
   });
 }
 
