@@ -188,6 +188,13 @@ async function main(): Promise<void> {
       assert.equal(weak.status, 304);
     });
 
+    await check("a wildcard If-None-Match on the catalog gets 304", async () => {
+      const response = await fetch(`${base}${PLUGIN_CATALOG_PATH}`, { headers: { "If-None-Match": "*" } });
+      assert.equal(response.status, 304);
+      assert.equal(response.headers.get("ETag"), etag);
+      assert.equal(await response.text(), "");
+    });
+
     await check("the shared mobile and web client reads the new apps", async () => {
       const catalog = await runTeamEffect(createMarketplaceCatalog(accountFetch).plugins.catalog());
       assert.ok(slugs(catalog).includes(HTTP_SLUG));

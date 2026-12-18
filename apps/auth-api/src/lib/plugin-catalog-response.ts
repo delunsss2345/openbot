@@ -32,7 +32,9 @@ export function createPluginCatalogResponder(
 }
 
 function matchesEtag(header: string | null, etag: string): boolean {
-  return (header ?? "").split(",").some((value) => value.trim().replace(/^W\//u, "") === etag);
+  return (
+    header?.trim() === "*" || (header ?? "").split(",").some((value) => value.trim().replace(/^W\//u, "") === etag)
+  );
 }
 
 export const pluginCatalogResponse = createPluginCatalogResponder(PLUGIN_CATALOG_INDEX, PLUGIN_CATALOG_DETAILS);
