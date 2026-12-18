@@ -2,7 +2,7 @@ import { Effect } from "effect";
 import type { AcpHistoryPersistence } from "./acp-client";
 import type { AgentProvider } from "./agent-client";
 import { databaseRow, optionalStringColumn, requiredStringColumn } from "./database/database-rows";
-import type { ProviderHistoryTurnCursor } from "./database/provider-history-store";
+import type { ProviderHistoryItemCursor, ProviderHistoryTurnCursor } from "./database/provider-history-store";
 import type { OpenBotDatabase } from "./openbot-database";
 import { providerSync } from "./provider-client-effects";
 import type { ProviderHistoryConsumer, ProviderHistoryRequest } from "./provider-history";
@@ -72,13 +72,13 @@ export function providerHistoryPersistence(database: OpenBotDatabase, provider: 
               return;
             continue;
           }
-          let afterIndex = -1;
+          let afterItem: ProviderHistoryItemCursor | undefined;
           for (;;) {
             const items = yield* providerSync(() =>
               database.stagedProviderHistoryItems({
                 sessionId: session.sessionId,
                 turnId: turn.turnId,
-                afterIndex,
+                ...(afterItem ? { after: afterItem } : {}),
                 limit: 50,
               }),
             );
@@ -90,7 +90,7 @@ export function providerHistoryPersistence(database: OpenBotDatabase, provider: 
                   ...(turn.startedAt === null ? {} : { startedAt: turn.startedAt }),
                   ...(recordsOnly ? { recordsOnly: true } : {}),
                   items: [],
-                  itemOffset: afterIndex + 1,
+                  itemOffset: (afterItem?.itemIndex ?? -1) + 1,
                   complete: turn.complete,
                 }))
               )
@@ -106,13 +106,14 @@ export function providerHistoryPersistence(database: OpenBotDatabase, provider: 
                 ...(turn.startedAt === null ? {} : { startedAt: turn.startedAt }),
                 ...(recordsOnly ? { recordsOnly: true } : {}),
                 items: items.map(({ item }) => item),
-                itemOffset: items[0]?.itemIndex ?? afterIndex + 1,
+                itemOffset: items[0]?.itemIndex ?? (afterItem?.itemIndex ?? -1) + 1,
                 complete,
               }))
             )
               return;
-            if (complete || !last || last.itemIndex <= afterIndex) break;
-            afterIndex = last.itemIndex;
+            if (complete || !last || (last.itemIndex === afterItem?.itemIndex && last.itemKey === afterItem.itemKey))
+              break;
+            afterItem = last;
           }
         }
         if (!page.nextCursor) return;

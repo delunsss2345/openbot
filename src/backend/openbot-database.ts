@@ -49,6 +49,7 @@ import {
   type ProviderHistoryImportState,
   type ProviderHistorySessionInput,
   type ProviderHistoryStagedItem,
+  type ProviderHistoryStagedItemsInput,
   type ProviderHistoryStagedTurn,
   type ProviderHistoryStagedTurnPage,
   type ProviderHistoryStageResult,
@@ -719,13 +720,7 @@ export class OpenBotDatabase {
     return this.#providerHistory.readStagedTurnPage(sessionId, input);
   }
 
-  stagedProviderHistoryItems(input: {
-    sessionId: string;
-    turnId: string;
-    afterIndex?: number;
-    limit?: number;
-    pendingOnly?: boolean;
-  }): ProviderHistoryStagedItem[] {
+  stagedProviderHistoryItems(input: ProviderHistoryStagedItemsInput): ProviderHistoryStagedItem[] {
     return this.#providerHistory.readStagedItems(input);
   }
 

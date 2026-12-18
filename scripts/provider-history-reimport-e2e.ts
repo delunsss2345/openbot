@@ -497,6 +497,35 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .run("codex-session", "codex-turn-3");
     const unfinished = await runImport("codex-session", "codex", [...editedHistory, turn("codex-turn-5", 5)]);
 
+    const tiedTurn = "page-boundary-turn";
+    const prefix: ProviderHistoryFragment = {
+      turnId: tiedTurn,
+      startedAt: 50,
+      itemOffset: 0,
+      complete: false,
+      items: Array.from({ length: 50 }, (_, index) => ({
+        type: "agentMessage",
+        id: `old-${index}`,
+        text: `Page item ${index}`,
+        status: "completed",
+      })),
+    };
+    await runImport("page-boundary-session", "codex", [prefix]);
+    const replacement: ProviderHistoryFragment = {
+      ...prefix,
+      items: [
+        ...prefix.items.slice(0, -1),
+        { type: "agentMessage", id: "replacement-49", text: "Replacement page item", status: "completed" },
+      ],
+    };
+    const tail: ProviderHistoryFragment = {
+      ...prefix,
+      itemOffset: 50,
+      complete: true,
+      items: [{ type: "agentMessage", id: "tail-50", text: "Final page item", status: "completed" }],
+    };
+    const tied = await runImport("page-boundary-session", "codex", [replacement, tail]);
+
     const report: Report = {
       schemaVersion: 1,
       generatedAt: new Date().toISOString(),
@@ -569,6 +598,10 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
+        importsBothSidesOfTiedPageBoundary:
+          tied.turns === 1 &&
+          messageTexts().includes("Replacement page item") &&
+          messageTexts().includes("Final page item"),
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,
         recordsOnlyTurnKeptFull: recordsOnlyKeptFull,

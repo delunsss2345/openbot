@@ -61,6 +61,19 @@ export interface ProviderHistoryStagedTurnPage {
   nextCursor: ProviderHistoryTurnCursor | null;
 }
 
+export interface ProviderHistoryItemCursor {
+  itemIndex: number;
+  itemKey: string;
+}
+
+export interface ProviderHistoryStagedItemsInput {
+  sessionId: string;
+  turnId: string;
+  after?: ProviderHistoryItemCursor;
+  limit?: number;
+  pendingOnly?: boolean;
+}
+
 export interface ProviderHistoryStagedItem {
   sessionId: string;
   turnId: string;
@@ -334,20 +347,21 @@ export class ProviderHistoryStore {
     };
   }
 
-  readStagedItems(input: {
-    sessionId: string;
-    turnId: string;
-    afterIndex?: number;
-    limit?: number;
-    pendingOnly?: boolean;
-  }): ProviderHistoryStagedItem[] {
-    const parameters = [input.sessionId, input.turnId, input.afterIndex ?? -1, boundedLimit(input.limit ?? 50)];
+  readStagedItems(input: ProviderHistoryStagedItemsInput): ProviderHistoryStagedItem[] {
+    const cursor = input.after;
+    const boundary = cursor ? " AND (item_index, item_key) > (?, ?)" : "";
+    const parameters = [
+      input.sessionId,
+      input.turnId,
+      ...(cursor ? [cursor.itemIndex, cursor.itemKey] : []),
+      boundedLimit(input.limit ?? 50),
+    ];
     const pendingFilter = input.pendingOnly ? " AND imported = 0" : "";
     const rows = databaseRows(
       this.#core.connection
         .prepare(
           `SELECT session_id, turn_id, item_key, item_index, item_json, imported, updated_at
-           FROM provider_history_staging WHERE session_id = ? AND turn_id = ? AND item_index > ?${pendingFilter}
+           FROM provider_history_staging WHERE session_id = ? AND turn_id = ?${boundary}${pendingFilter}
            ORDER BY turn_id, item_index, item_key LIMIT ?`,
         )
         .all(...parameters),

@@ -15,6 +15,7 @@ import {
 } from "./agent/routine-quiet-runs";
 import { mergeProviderHistoryMessages, messagesFromThreadItems, threadTurnBaseTime } from "./conversation-snapshots";
 import { databaseRow, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
+import type { ProviderHistoryItemCursor, ProviderHistoryStagedItemsInput } from "./database/provider-history-store";
 import type { DeliveryContext } from "./mailbox-store";
 import { runIdOrigins } from "./message-run-ids";
 import type { ThreadItem } from "./protocol";
@@ -40,12 +41,9 @@ interface ProviderHistoryImportDatabase {
     compactedItems: boolean;
   };
   dropCompactedProviderHistoryItems(sessionId: string, turnId: string): void;
-  stagedProviderHistoryItems(input: {
-    sessionId: string;
-    turnId: string;
-    afterIndex?: number;
-    limit?: number;
-  }): Array<{ itemIndex: number; item: ThreadItem }>;
+  stagedProviderHistoryItems(
+    input: ProviderHistoryStagedItemsInput,
+  ): Array<ProviderHistoryItemCursor & { item: ThreadItem }>;
   markProviderHistoryImportState(sessionId: string, state: "pending" | "active" | "complete" | "failed"): void;
   importProviderHistoryMessages(input: {
     sessionId: string;
@@ -278,7 +276,7 @@ function importCompletedTurn(
         ? { ...message, turnId: liveTurnId }
         : message;
     let importedCount = 0;
-    let afterIndex = -1;
+    let after: ProviderHistoryItemCursor | undefined;
     let complete = false;
     let baseTime: number | undefined;
     while (!complete) {
@@ -286,15 +284,15 @@ function importCompletedTurn(
         input.database.stagedProviderHistoryItems({
           sessionId: input.sessionId,
           turnId: fragment.turnId,
-          afterIndex,
+          ...(after ? { after } : {}),
           limit: 50,
         }),
       );
       const last = page.at(-1);
       complete = page.length < 50;
-      if (page.length > 0 && (!last || last.itemIndex <= afterIndex)) {
+      if (page.length > 0 && (!last || (last.itemIndex === after?.itemIndex && last.itemKey === after.itemKey))) {
         return yield* Effect.fail(
-          providerFailure(new Error("Provider history staging returned a repeated item index.")),
+          providerFailure(new Error("Provider history staging returned a repeated item cursor.")),
         );
       }
       const turn = {
@@ -315,14 +313,14 @@ function importCompletedTurn(
         turnId: fragment.turnId,
         ...(fragment.status === undefined ? {} : { status: fragment.status }),
         ...(fragment.startedAt === undefined ? {} : { startedAt: fragment.startedAt }),
-        itemOffset: page[0]?.itemIndex ?? afterIndex + 1,
+        itemOffset: page[0]?.itemIndex ?? (after?.itemIndex ?? -1) + 1,
         baseTime,
         complete,
         messages: messagesFromThreadItems(
           input.agentId,
           { ...turn, baseTime },
           page.map(({ item }) => item),
-          page[0]?.itemIndex ?? afterIndex + 1,
+          page[0]?.itemIndex ?? (after?.itemIndex ?? -1) + 1,
           input.findDelivery,
           input.findMessageDelivery,
         ),
@@ -356,7 +354,7 @@ function importCompletedTurn(
         }),
       );
       importedCount += reconciled.length;
-      if (last) afterIndex = last.itemIndex;
+      if (last) after = last;
       if (page.length === 0) complete = true;
       yield* Effect.yieldNow;
     }
@@ -389,10 +387,15 @@ function routineTurnAnswers(
     let failureReported = false;
     let imageGenerated = false;
     let needsNoUpdate = false;
-    let afterIndex = -1;
+    let after: ProviderHistoryItemCursor | undefined;
     while (true) {
       const page = yield* providerSync(() =>
-        input.database.stagedProviderHistoryItems({ sessionId: input.sessionId, turnId, afterIndex, limit: 50 }),
+        input.database.stagedProviderHistoryItems({
+          sessionId: input.sessionId,
+          turnId,
+          ...(after ? { after } : {}),
+          limit: 50,
+        }),
       );
       for (const { item } of page) {
         if (routine !== false && item.type === "userMessage" && typeof item.clientId === "string") {
@@ -430,8 +433,8 @@ function routineTurnAnswers(
       }
       const last = page.at(-1);
       if (routine === false) return "none";
-      if (page.length < 50 || !last || last.itemIndex <= afterIndex) break;
-      afterIndex = last.itemIndex;
+      if (page.length < 50 || !last || (last.itemIndex === after?.itemIndex && last.itemKey === after.itemKey)) break;
+      after = last;
     }
     if (!routine || (needsNoUpdate && !noUpdateCalled)) return "none";
     if (!routineOnly && lookalikeFillers > 0) filler = true;

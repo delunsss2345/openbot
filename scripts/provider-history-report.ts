@@ -283,19 +283,19 @@ function scanStagedPages(
   let scannedItemCount = 0;
   for (let turnIndex = 0; turnIndex < turnCount; turnIndex += 1) {
     const turnId = `provider-history-report-turn-${String(turnIndex).padStart(8, "0")}`;
-    let afterIndex = -1;
+    let after: { itemIndex: number; itemKey: string } | undefined;
     for (;;) {
       const page = database.stagedProviderHistoryItems({
         sessionId,
         turnId,
-        afterIndex,
+        ...(after ? { after } : {}),
         limit: PROVIDER_HISTORY_PAGE_SIZE,
       });
       if (page.length === 0) break;
       pagesRead += 1;
       maxPageItems = Math.max(maxPageItems, page.length);
       scannedItemCount += page.length;
-      afterIndex = page.at(-1)?.itemIndex ?? afterIndex;
+      after = page.at(-1);
       if (page.length < PROVIDER_HISTORY_PAGE_SIZE) break;
     }
   }
