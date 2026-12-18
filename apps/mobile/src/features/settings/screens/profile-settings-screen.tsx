@@ -198,9 +198,8 @@ export function ProfileSettingsScreen() {
         <Typography.Paragraph accessibilityRole="alert" className="px-1 text-danger-text">
           {nameError}
         </Typography.Paragraph>
-      ) : (
-        <SaveError failure={failure} className="px-1" />
-      )}
+      ) : null}
+      <SaveError failure={failure} className="px-1" />
       <ProfileActivity activity={activity} />
       <SettingsSection title={t("mobile.settings.profile.security")}>
         <SettingsRow
