@@ -63,7 +63,12 @@ const loaded = new Map<VoiceCue, Promise<CueAudio | null>>();
 function cueAudio(cue: VoiceCue): Promise<CueAudio | null> {
   let audio = loaded.get(cue);
   if (!audio) {
-    audio = loadCue(cue).catch(() => null);
+    audio = loadCue(cue)
+      .catch(() => null)
+      .then((loadedAudio) => {
+        if (!loadedAudio) loaded.delete(cue);
+        return loadedAudio;
+      });
     loaded.set(cue, audio);
   }
   return audio;
