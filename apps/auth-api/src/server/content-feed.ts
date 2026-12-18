@@ -35,10 +35,6 @@ function escapeXml(value: string): string {
     .replaceAll("'", "&apos;");
 }
 
-function latestPublishedAt(collection: ContentCollection): string {
-  return collection.articles[0]?.publishedAt ?? "2026-01-01";
-}
-
 function latestModifiedAt(collection: ContentCollection): string {
   return (
     collection.articles
@@ -164,7 +160,7 @@ function contentRssXml(collection: ContentCollection): string {
     `    <link>${escapeXml(collectionIndexUrl(collection))}</link>`,
     `    <description>${escapeXml(collection.indexDescription)}</description>`,
     "    <language>en-us</language>",
-    `    <lastBuildDate>${articleRssDate(latestPublishedAt(collection))}</lastBuildDate>`,
+    `    <lastBuildDate>${articleRssDate(latestModifiedAt(collection))}</lastBuildDate>`,
     `    <atom:link href="${escapeXml(collectionFeedUrl(collection))}" rel="self" type="application/rss+xml" />`,
     items,
     "  </channel>",
