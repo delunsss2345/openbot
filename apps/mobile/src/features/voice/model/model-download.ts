@@ -67,6 +67,9 @@ export function createModelDownload(options: {
       const controller = new AbortController();
       download = controller;
       useModel.setState({ phase: "downloading", progress: 0, failure: null });
+      const checkStopped = () => {
+        if (controller.signal.aborted) throw new Error("Model download stopped");
+      };
       const written = options.files.map(() => 0);
       const showProgress = () =>
         useModel.setState({ progress: written.reduce((sum, value) => sum + value, 0) / bytes });
@@ -80,6 +83,7 @@ export function createModelDownload(options: {
             written[index] = item.bytes;
           else missing.push({ item, index, file });
         }
+        checkStopped();
         showProgress();
         const transfers = missing.map(({ item, index, file }) => {
           const partial = new File(directory, `${item.name}.download`);
@@ -93,7 +97,9 @@ export function createModelDownload(options: {
         });
         for (const { item, index, file, partial, done } of transfers) {
           await done;
-          if ((await partial.digest("SHA-256")) !== item.sha256) {
+          const digest = await partial.digest("SHA-256");
+          checkStopped();
+          if (digest !== item.sha256) {
             partial.delete();
             useModel.setState({ phase: "error", failure: "verify" });
             return;
@@ -103,6 +109,7 @@ export function createModelDownload(options: {
           written[index] = item.bytes;
           showProgress();
         }
+        checkStopped();
         markerOf(directory).create();
         useModel.setState({ phase: "ready", progress: 1 });
       } catch {
