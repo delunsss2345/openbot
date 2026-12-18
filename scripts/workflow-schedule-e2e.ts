@@ -9,6 +9,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { WorkflowGitHubStore } from "../src/backend/workflows/workflow-github-store";
+import { WorkflowQueueStore } from "../src/backend/workflows/workflow-queue-store";
 import { WorkflowRunStore } from "../src/backend/workflows/workflow-run-store";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { WorkflowTriggers, workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
@@ -485,6 +486,54 @@ try {
     (error: unknown) => (error instanceof Error ? error.message : String(error)),
   );
   check("pause of a missing workflow fails", missingPause !== null, missingPause);
+
+  const mixed = await runCauseEffect(
+    app.workflows.create({
+      title: "Mixed queue",
+      graph: {
+        nodes: [
+          { id: "hook", kind: "trigger", at: { x: 0, y: 0 }, fields: { trigger: "webhook" } },
+          {
+            id: "github",
+            kind: "trigger",
+            at: { x: 0, y: 200 },
+            fields: { trigger: "github", repository: "owner/repo", event: "comment", filters: "" },
+          },
+        ],
+        edges: [],
+        strokes: [],
+      },
+    }),
+  );
+  const mixedId = mixed.summary.id;
+  const ids = ["z-first", "a-second"];
+  const queue = new WorkflowQueueStore({ database, createId: () => ids.shift() ?? crypto.randomUUID() });
+  for (const item of ["First", "Second"]) {
+    queue.enqueue(
+      { workflowId: mixedId, nodeId: "hook", source: "webhook", dedupKey: item, item, payload: "{}" },
+      clock,
+    );
+  }
+  new WorkflowGitHubStore({ database }).addDelivery({
+    workflowId: mixedId,
+    nodeId: "github",
+    deliveryId: "later",
+    event: "comment",
+    item: { repository: "owner/repo", number: 1, pullRequest: false, title: "Later" },
+    receivedAt: new Date(clock.getTime() + 1).toISOString(),
+    outcome: "waiting",
+    reason: null,
+    runId: null,
+    payload: "{}",
+    causedByBot: false,
+  });
+  const firstPage = await runCauseEffect(app.workflows.queue({ workflowId: mixedId, limit: 1 }));
+  const secondPage = await runCauseEffect(app.workflows.queue({ workflowId: mixedId, limit: 1, offset: 1 }));
+  check(
+    "a mixed queue keeps insertion order for events with the same time across pages",
+    firstPage.items[0]?.item === "First" && secondPage.items[0]?.item === "Second",
+    { firstPage, secondPage },
+  );
 
   report.runs = [];
   for (const [workflow, id] of [

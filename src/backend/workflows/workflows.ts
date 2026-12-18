@@ -2715,8 +2715,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           const offset = Math.max(0, options.offset ?? 0);
           const limit = Math.max(1, Math.min(100, options.limit));
           const triggerHead = queueHead(workflowId, offset + limit, options.query);
-          const merged = [...triggerHead.items, ...ghItems].sort(
-            (left, right) => left.receivedAt.localeCompare(right.receivedAt) || left.id.localeCompare(right.id),
+          const merged = [...triggerHead.items, ...ghItems].sort((left, right) =>
+            left.receivedAt.localeCompare(right.receivedAt),
           );
           return {
             items: merged.slice(offset, offset + limit),
