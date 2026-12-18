@@ -59,6 +59,7 @@ export function createLibraryFolders(
 
   createEffect(serverId, (server) => {
     run += 1;
+    queue = Promise.resolve();
     pending = 0;
     readWaits = false;
     host = null;
