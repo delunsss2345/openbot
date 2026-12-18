@@ -182,7 +182,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   const truncatedNoticeShown = () => {
     if (props.directory) return props.directory.entries.length > 0 && props.directory.truncated;
     if (!text().truncated) return false;
-    return previewKind() === "markdown" ? !rawSource() : previewKind() === "text" && showsSourceText();
+    return previewKind() === "markdown" || (previewKind() === "text" && showsSourceText());
   };
   const fades = createScrollFades();
   let contentResize: ResizeObserver | undefined;
@@ -495,7 +495,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             wrap={wrapLines()}
             selectionQuoteId={props.selectionQuoteId}
           />
-          <Show when={previewKind() === "text" && text().truncated}>
+          <Show when={text().truncated}>
             <p class="file-preview-truncated">{t("preview.truncated", { limit: format.number(TEXT_LIMIT) })}</p>
           </Show>
         </Show>
