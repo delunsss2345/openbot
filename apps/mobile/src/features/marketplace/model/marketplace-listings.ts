@@ -130,7 +130,7 @@ export function connectorListing(row: ConnectorRow, name: string, tagline: strin
     imageUrl: null,
     featured: false,
     connector: row.id,
-    connected: row.status !== "idle" && row.status !== "unknown",
+    connected: row.status !== "idle" && row.status !== "unknown" && row.status !== "connecting",
   };
 }
 
