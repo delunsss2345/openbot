@@ -1,6 +1,7 @@
 import type { WorkflowQueuedEvent } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "../database/database-rows";
+import { LOWERCASE_FUNCTION } from "../database/text-functions";
 import type { OpenBotDatabase } from "../openbot-database";
 
 const QUEUED_TRIGGER_SOURCES = ["webhook", "discord", "telegram", "slack", "email", "schedule"] as const;
@@ -116,12 +117,12 @@ export class WorkflowQueueStore {
     const offset = Math.max(0, options.offset ?? 0);
     const query = options.query?.trim();
     if (query) {
-      const pattern = `%${escapeLike(query.toLowerCase())}%`;
+      const pattern = `%${escapeLike(query.toLocaleLowerCase())}%`;
       const countRow = databaseRow(
         db
           .prepare(
             `SELECT COUNT(*) AS total FROM workflow_trigger_queue
-             WHERE workflow_id = ? AND (LOWER(item) LIKE ? ESCAPE '\\' OR LOWER(source) LIKE ? ESCAPE '\\')`,
+             WHERE workflow_id = ? AND (${LOWERCASE_FUNCTION}(item) LIKE ? ESCAPE '\\' OR LOWER(source) LIKE ? ESCAPE '\\')`,
           )
           .get(workflowId, pattern, pattern),
       );
@@ -130,7 +131,7 @@ export class WorkflowQueueStore {
           .prepare(
             `SELECT queue_id, workflow_id, node_id, source, dedup_key, item, payload, received_at
              FROM workflow_trigger_queue
-             WHERE workflow_id = ? AND (LOWER(item) LIKE ? ESCAPE '\\' OR LOWER(source) LIKE ? ESCAPE '\\')
+             WHERE workflow_id = ? AND (${LOWERCASE_FUNCTION}(item) LIKE ? ESCAPE '\\' OR LOWER(source) LIKE ? ESCAPE '\\')
              ORDER BY received_at ASC, rowid ASC LIMIT ? OFFSET ?`,
           )
           .all(workflowId, pattern, pattern, limit, offset),
