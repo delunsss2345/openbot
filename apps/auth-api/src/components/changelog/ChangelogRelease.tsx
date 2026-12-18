@@ -1,5 +1,10 @@
 import { For, Show } from "solid-js";
-import type { ChangelogGroup, ChangelogGroupType, ChangelogRelease as Release } from "../../lib/changelog";
+import {
+  type ChangelogGroup,
+  type ChangelogGroupType,
+  changelogItemParts,
+  type ChangelogRelease as Release,
+} from "../../lib/changelog";
 import { formatArticleDate } from "../../lib/content-collection";
 import { createLandingReveal } from "../landing/createLandingReveal";
 import { ChangelogInline } from "./ChangelogInline";
@@ -16,6 +21,26 @@ const GROUP_LABELS: Record<Exclude<ChangelogGroupType, "other">, string> = {
 
 function groupLabel(group: ChangelogGroup): string {
   return group.type === "other" ? group.heading : GROUP_LABELS[group.type];
+}
+
+function ChangelogItem(props: { text: string }) {
+  const item = () => changelogItemParts(props.text);
+  return (
+    <>
+      <ChangelogInline text={item().text} />
+      <Show when={item().details.length > 0}>
+        <ul class="list-disc ps-5">
+          <For each={item().details}>
+            {(detail) => (
+              <li>
+                <ChangelogInline text={detail} />
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </>
+  );
 }
 
 export interface ChangelogReleaseProps {
@@ -78,7 +103,7 @@ export function ChangelogRelease(props: ChangelogReleaseProps) {
             <For each={props.release.notices}>
               {(notice) => (
                 <li class="changelog-notice-item">
-                  <ChangelogInline text={notice} />
+                  <ChangelogItem text={notice} />
                 </li>
               )}
             </For>
@@ -100,7 +125,7 @@ export function ChangelogRelease(props: ChangelogReleaseProps) {
               <For each={group.items}>
                 {(item) => (
                   <li class="changelog-item">
-                    <ChangelogInline text={item} />
+                    <ChangelogItem text={item} />
                   </li>
                 )}
               </For>

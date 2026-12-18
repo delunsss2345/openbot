@@ -62,6 +62,7 @@ const STORE_NAMES: Record<string, MobileStore> = { iOS: "ios", Android: "android
 const MOBILE_STORES: readonly MobileStore[] = ["ios", "android"];
 const GROUP_HEADING = /^### (.+)$/;
 const BULLET = /^- (.*)$/;
+const NESTED_BULLET = /^ {2}- (.*)$/;
 const CONTINUATION = /^ {2,}(\S.*)$/;
 const GROUP_TYPES: Partial<Record<string, ChangelogGroupType>> = {
   added: "added",
@@ -103,6 +104,11 @@ function groupType(heading: string): ChangelogGroupType {
   return GROUP_TYPES[heading.trim().toLowerCase()] ?? "other";
 }
 
+export function changelogItemParts(item: string): { text: string; details: string[] } {
+  const [text = "", ...details] = item.split("\n- ");
+  return { text, details };
+}
+
 interface ParseChangelogOptions {
   anchorPrefix?: string;
   stores?: boolean;
@@ -120,7 +126,7 @@ export function parseChangelog(
   const closeItem = () => {
     if (release && group && open === group.items) {
       const item = group.items.at(-1);
-      if (item !== undefined && NOTICE.test(item)) {
+      if (item !== undefined && NOTICE.test(changelogItemParts(item).text)) {
         group.items.pop();
         release.notices.push(item);
       }
@@ -175,6 +181,12 @@ export function parseChangelog(
       closeItem();
       group.items.push(bullet[1] ?? "");
       open = group.items;
+      continue;
+    }
+
+    const nested = NESTED_BULLET.exec(line);
+    if (nested && open && open === group?.items && open.length > 0) {
+      open[open.length - 1] = `${open.at(-1)}\n- ${nested[1] ?? ""}`;
       continue;
     }
 

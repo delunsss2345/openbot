@@ -170,6 +170,26 @@ try {
   check("the changelog check accepts the section", result.status === 0, result.output);
   commit("OTA 1.4.8.1");
 
+  const shortcuts = parseChangelog(readFileSync(join(root, CHANGELOG), "utf8"), { stores: true }).find(
+    (release) => release.version === "1.4.10",
+  );
+  const shortcutItem = shortcuts?.groups
+    .find((group) => group.type === "added")
+    ?.items.find((item) => item.startsWith("OpenBot has two shortcuts"));
+  check(
+    "published mobile notes keep a feature and its nested bullets in Added",
+    shortcutItem?.split("\n- ").length === 5 &&
+      shortcutItem.includes("not need to be in the background") &&
+      !shortcuts?.notices.some((item) => item.startsWith("OpenBot has two shortcuts")),
+    { shortcutItem, notices: shortcuts?.notices },
+  );
+  const upgrade = parseChangelog("## [1.2.3] - 2026-01-01\n\n### Fixed\n\n- **Restart after you upgrade.**");
+  check(
+    "a top-level bold upgrade instruction still becomes a notice",
+    upgrade[0]?.notices[0] === "**Restart after you upgrade.**",
+    upgrade,
+  );
+
   const releases = parseChangelog(first, { anchorPrefix: "mobile-", stores: true });
   const [otaRelease, storeRelease] = releases;
   check(
